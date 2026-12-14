@@ -359,6 +359,37 @@
             </div>
           </div>
 
+          <!-- Pengaturan Gemini API Key & Panduan untuk Pengguna GitHub Pages -->
+          <div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="key-round" class="w-4 h-4 text-violet-600"></i>
+                <span class="text-xs font-bold text-violet-900">Pengaturan Gemini API Key (Khusus Fitur AI saat Online di GitHub Pages)</span>
+              </div>
+              <span id="api-key-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Belum Diisi (Fitur Manual Tetap Aktif)</span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative flex-1">
+                <input type="password" id="cfg-gemini-api-key" placeholder="Tempel Gemini API Key di sini (contoh: AIzaSy...)" class="w-full rounded-xl border border-violet-300 bg-white px-3 py-2 pr-16 text-xs font-mono focus:ring-2 focus:ring-violet-500 focus:outline-none" />
+                <button type="button" onclick="toggleGeminiKeyVisibility()" id="btn-toggle-key-vis" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-violet-700 hover:underline cursor-pointer">Lihat</button>
+              </div>
+              <div class="flex gap-1.5 shrink-0">
+                <button type="button" onclick="saveUserGeminiKey()" class="bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer">Simpan Key</button>
+                <button type="button" onclick="clearUserGeminiKey()" class="bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold px-3 py-2 rounded-xl transition cursor-pointer">Hapus</button>
+              </div>
+            </div>
+
+            <div class="bg-white/90 border border-violet-100 rounded-lg p-2.5 text-[11px] text-slate-600 space-y-1 leading-relaxed">
+              <p class="font-bold text-slate-800">Cara Mendapatkan Gemini API Key Gratis (1 Menit):</p>
+              <ol class="list-decimal ml-4 space-y-0.5">
+                <li>Buka <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-violet-700 font-bold underline hover:text-violet-900">Google AI Studio (aistudio.google.com/app/apikey)</a> dan masuk dengan akun Google Anda.</li>
+                <li>Klik tombol <strong>"Create API key"</strong> &rarr; pilih proyek baru/bawaan &rarr; salin kode yang diawali <code>AIza...</code>.</li>
+                <li>Tempel kode tersebut pada kolom di atas lalu klik <strong>Simpan Key</strong>. Key hanya tersimpan aman di browser perangkat Anda sendiri.</li>
+              </ol>
+            </div>
+          </div>
+
           <div class="flex justify-end pt-1">
             <button onclick="switchMainTab('banksoal')" class="w-full sm:w-auto justify-center bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold px-5 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition cursor-pointer">
               <span>Lanjut ke Bank Soal &amp; Kisi-Kisi</span>
@@ -1194,6 +1225,67 @@ Jawab: C</pre>
       updateBadgesAndSummary();
     }
 
+    const GEMINI_KEY_STORAGE = "perangkat_asesmen_gemini_key";
+
+    function getActiveGeminiKey() {
+      try {
+        const stored = localStorage.getItem(GEMINI_KEY_STORAGE);
+        if (stored && stored.trim()) return stored.trim();
+      } catch (e) {}
+      return "";
+    }
+
+    function loadUserGeminiKeyUI() {
+      const savedKey = getActiveGeminiKey();
+      setVal("cfg-gemini-api-key", savedKey);
+      const badge = document.getElementById("api-key-status-badge");
+      if (badge) {
+        if (savedKey) {
+          badge.textContent = "✓ API Key Tersimpan Lokal";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+        } else {
+          badge.textContent = "Belum Diisi (Fitur Manual Tetap Aktif)";
+          badge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700";
+        }
+      }
+    }
+
+    function saveUserGeminiKey() {
+      const val = getVal("cfg-gemini-api-key").trim();
+      try {
+        if (val) {
+          localStorage.setItem(GEMINI_KEY_STORAGE, val);
+          showToast("Gemini API Key tersimpan di browser perangkat ini");
+        } else {
+          localStorage.removeItem(GEMINI_KEY_STORAGE);
+          showToast("API Key dikosongkan");
+        }
+      } catch (e) {}
+      loadUserGeminiKeyUI();
+    }
+
+    function clearUserGeminiKey() {
+      try {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+      } catch (e) {}
+      setVal("cfg-gemini-api-key", "");
+      loadUserGeminiKeyUI();
+      showToast("Gemini API Key dihapus dari browser");
+    }
+
+    function toggleGeminiKeyVisibility() {
+      const input = document.getElementById("cfg-gemini-api-key");
+      const btn = document.getElementById("btn-toggle-key-vis");
+      if (!input || !btn) return;
+      if (input.type === "password") {
+        input.type = "text";
+        btn.textContent = "Sembunyikan";
+      } else {
+        input.type = "password";
+        btn.textContent = "Lihat";
+      }
+    }
+
     function resetToDefaultData() {
       appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
       persistState();
@@ -1623,7 +1715,7 @@ Jawab: C</pre>
     }
 
     async function generateQuestionImageWithGemini(promptText) {
-      const apiKey = "";
+      const apiKey = getActiveGeminiKey();
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
       const payload = {
         contents: [{
@@ -1663,10 +1755,10 @@ Jawab: C</pre>
           updateQuestionImagePreview(imgUrl);
           showToast("Gambar ilustrasi AI berhasil dibuat");
         } else {
-          showToast("Gagal membuat gambar, silakan coba lagi");
+          showToast("Gagal membuat gambar, pastikan Gemini API Key sudah diisi di Tab 1");
         }
       } catch (e) {
-        showToast("Terjadi kendala saat membuat gambar AI");
+        showToast("Kendala AI: Pastikan Gemini API Key valid di Tab 1");
       } finally {
         if (btn) {
           btn.disabled = false;
@@ -1688,7 +1780,88 @@ Jawab: C</pre>
       }
 
       try {
-        const apiKey = "";
+        const apiKey = getActiveGeminiKey();
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const prompt = `Buat 1 soal variasi baru yang setara level kognitif dan indikatornya dengan soal berikut untuk mata pelajaran ${appState.config.mapel} kelas ${appState.config.kelas}.
+Bentuk soal: ${q.type}
+Materi: ${q.materi}
+Indikator: ${q.indikator}
+Soal asal: ${q.pertanyaan}
+${q.type === "PG" ? `Opsi asal: A=${q.options?.A}, B=${q.options?.B}, C=${q.options?.C}, D=${q.options?.D}, E=${q.options?.E} (Kunci: ${q.kunci})` : `Kunci asal: ${q.kunci}`}`;
+
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                materi: { type: "STRING" },
+                indikator: { type: "STRING" },
+                pertanyaan: { type: "STRING" },
+                optA: { type: "STRING" },
+                optB: { type: "STRING" },
+                optC: { type: "STRING" },
+                optD: { type: "STRING" },
+                optE: { type: "STRING" },
+                kunci: { type: "STRING" }
+              },
+              required: ["materi", "indikator", "pertanyaan", "optA", "optB", "optC", "optD", "optE", "kunci"]
+            }
+          }
+        };
+
+        const result = await fetchWithBackoff(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const textJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (textJson) {
+          const parsed = JSON.parse(textJson);
+          appState.questions[idx] = {
+            ...q,
+            materi: parsed.materi || q.materi,
+            indikator: parsed.indikator || q.indikator,
+            pertanyaan: parsed.pertanyaan || q.pertanyaan,
+            options: q.type === "PG" ? {
+              A: parsed.optA || q.options?.A || "",
+              B: parsed.optB || q.options?.B || "",
+              C: parsed.optC || q.options?.C || "",
+              D: parsed.optD || q.options?.D || "",
+              E: parsed.optE || q.options?.E || ""
+            } : { A: "", B: "", C: "", D: "", E: "" },
+            kunci: q.type === "PG" ? (parsed.kunci || "A").trim().charAt(0).toUpperCase() : (parsed.kunci || q.kunci)
+          };
+          persistState();
+          renderQuestionsList();
+          showToast("Variasi soal AI berhasil diperbarui");
+        }
+      } catch (err) {
+        showToast("Kendala AI: Pastikan Gemini API Key sudah diisi di Tab 1");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    async function generateAiVariationForQuestion(qId) {
+      const idx = appState.questions.findIndex(item => item.id === qId);
+      if (idx < 0) return;
+      const q = appState.questions[idx];
+      const btn = document.getElementById("btn-var-" + qId);
+      const origHtml = btn ? btn.innerHTML : "";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span>Memproses...</span>`;
+      }
+
+      try {
+        const apiKey = getActiveGeminiKey();
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
         const prompt = `Buat 1 soal variasi baru yang setara level kognitif dan indikatornya dengan soal berikut untuk mata pelajaran ${appState.config.mapel} kelas ${appState.config.kelas}.
 Bentuk soal: ${q.type}
@@ -1895,7 +2068,7 @@ ${q.type === "PG" ? `Opsi asal: A=${q.options?.A}, B=${q.options?.B}, C=${q.opti
       if (btnSubmit) btnSubmit.disabled = true;
 
       try {
-        const apiKey = "";
+        const apiKey = getActiveGeminiKey();
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
         const prompt = `Buatkan perangkat soal ujian berkualitas untuk:
 Mata Pelajaran: ${appState.config.mapel}
@@ -1996,7 +2169,7 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
           showToast("Tidak ada soal yang dihasilkan, silakan coba lagi");
         }
       } catch (err) {
-        showToast("Gagal terhubung ke layanan AI, silakan coba kembali");
+        showToast("Kendala AI: Pastikan Gemini API Key sudah diisi di Tab 1");
       } finally {
         if (statusBox) statusBox.classList.add("hidden");
         if (btnSubmit) btnSubmit.disabled = false;
@@ -2369,6 +2542,11 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
 
     function updateTelaahNote(qId, noteText) {
       const tc = ensureTelaahConfig();
+      if (!qId) {
+        tc.generalNote = noteText;
+        persistState();
+        return;
+      }
       if (!tc.results[qId]) tc.results[qId] = { checks: {}, decision: "Layak", catatan: "" };
       tc.results[qId].catatan = noteText;
       persistState();
@@ -2619,9 +2797,10 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
           .map((q, idx) => ({ no: idx + 1, id: q.id, catatan: tc.results?.[q.id]?.catatan || "" }))
           .filter(item => item.catatan.trim() !== "");
 
+        const firstQuestionId = allOrdered.length > 0 ? allOrdered[0].id : "";
         const notesSummaryHtml = notesList.length > 0
           ? notesList.map(n => `<div><b>Soal No. ${n.no}:</b> ${escHtml(n.catatan)}</div>`).join("")
-          : `<span style="color:#64748b; font-style:italic;">Klik di sini untuk menuliskan catatan / saran perbaikan butir soal...</span>`;
+          : (tc.generalNote ? escHtml(tc.generalNote) : `<span style="color:#64748b; font-style:italic;">Klik di sini untuk menuliskan catatan / saran perbaikan butir soal...</span>`);
 
         return `
           <div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">
@@ -2652,7 +2831,7 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
               </tr>
               <tr>
                 <td colspan="3" style="border:1px solid #000; padding:5px; font-weight:bold; background:#f8fafc;">Catatan / Saran Perbaikan Penelaah:</td>
-                <td colspan="${allOrdered.length || 1}" contenteditable="true" onblur="if(allOrdered[0]) updateTelaahNote(allOrdered[0].id, this.innerText)" style="border:1px solid #000; padding:5px; font-size:8.5pt;">${notesSummaryHtml}</td>
+                <td colspan="${allOrdered.length || 1}" contenteditable="true" onblur="updateTelaahNote('${firstQuestionId}', this.innerText)" style="border:1px solid #000; padding:5px; font-size:8.5pt;">${notesSummaryHtml}</td>
               </tr>
             </tbody>
           </table>
@@ -2966,6 +3145,7 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
     window.addEventListener("DOMContentLoaded", () => {
       try {
         populateConfigForm();
+        loadUserGeminiKeyUI();
         renderQuestionsList();
         renderStudentsTable();
         renderActiveDocument();
