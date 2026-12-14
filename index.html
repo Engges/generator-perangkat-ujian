@@ -654,7 +654,7 @@
   </main>
 
   <!-- ==================== MODAL TAMBAH / EDIT SOAL ==================== -->
-  <div id="modal-question" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+  <div id="modal-question" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
         <h3 id="modal-q-title" class="font-bold text-sm sm:text-base">Tambah Butir Soal</h3>
@@ -756,7 +756,7 @@
   </div>
 
   <!-- ==================== MODAL AI GENERATOR PAKET SOAL ==================== -->
-  <div id="modal-ai-generate" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+  <div id="modal-ai-generate" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden">
       <div class="px-5 py-3.5 bg-gradient-to-r from-violet-700 to-indigo-700 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
@@ -811,8 +811,8 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Variasi Soal Bergambar (Ilustrasi AI)</label>
             <div class="flex items-center gap-2">
-              <input type="number" id="ai-count-images" value="2" min="0" max="15" class="w-20 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800" />
-              <span class="text-[11px] text-slate-500 leading-tight">butir soal akan dilengkapi gambar diagram otomatis</span>
+              <input type="number" id="ai-count-images" value="0" min="0" max="15" class="w-20 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-800" />
+              <span class="text-[11px] text-slate-500 leading-tight">butir soal dilengkapi gambar diagram (0 = tercepat)</span>
             </div>
           </div>
           <div>
@@ -850,7 +850,7 @@
   </div>
 
   <!-- ==================== MODAL IMPOR SOAL TEKS CEPAT ==================== -->
-  <div id="modal-bulk-import" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+  <div id="modal-bulk-import" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
         <h3 class="font-bold text-sm sm:text-base">Impor Soal Cepat dari Teks / Word</h3>
@@ -877,7 +877,7 @@ Jawab: C</pre>
   </div>
 
   <!-- ==================== MODAL PASTE DAFTAR SISWA ==================== -->
-  <div id="modal-bulk-students" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-4">
+  <div id="modal-bulk-students" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
         <h3 class="font-bold text-sm sm:text-base">Paste Daftar Nama Siswa</h3>
@@ -1716,16 +1716,18 @@ Jawab: C</pre>
 
     async function generateQuestionImageWithGemini(promptText) {
       const apiKey = getActiveGeminiKey();
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+      if (!apiKey && window.location.protocol !== "about:") {
+        throw new Error("API_KEY_MISSING");
+      }
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent?key=${apiKey}`;
       const payload = {
         contents: [{
-          role: "user",
           parts: [{
-            text: `Buatkan ilustrasi diagram edukatif yang bersih, jelas, latar putih terang, tanpa teks bertumpuk untuk soal sekolah: ${promptText}`
+            text: `Ilustrasi diagram edukatif sederhana, jelas, latar putih bersih, tanpa teks bertumpuk untuk soal sekolah: ${promptText}`
           }]
         }],
         generationConfig: {
-          responseModalities: ["IMAGE"]
+          responseModalities: ["TEXT", "IMAGE"]
         }
       };
       const result = await fetchWithBackoff(apiUrl, {
@@ -1741,225 +1743,70 @@ Jawab: C</pre>
     }
 
     async function generateSingleQuestionImage() {
-      const topic = getVal("edit-q-pertanyaan") || getVal("edit-q-materi") || appState.config.mapel;
       const btn = document.getElementById("btn-gen-q-img");
-      const origHtml = btn ? btn.innerHTML : "";
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<span class="animate-pulse">Membuat...</span>`;
+      const pertanyaan = getVal("edit-q-pertanyaan").trim();
+      const indikator = getVal("edit-q-indikator").trim();
+      const materi = getVal("edit-q-materi").trim() || appState.config.mapel;
+      const promptTopic = pertanyaan || indikator || materi;
+
+      if (!promptTopic) {
+        showToast("Isi materi atau pertanyaan terlebih dahulu");
+        return;
       }
+
+      if (btn) btn.disabled = true;
+      showToast("Membuat ilustrasi gambar soal dengan AI...");
       try {
-        const imgUrl = await generateQuestionImageWithGemini(topic);
-        if (imgUrl) {
-          setVal("edit-q-image", imgUrl);
-          updateQuestionImagePreview(imgUrl);
-          showToast("Gambar ilustrasi AI berhasil dibuat");
+        const imgData = await generateQuestionImageWithGemini(promptTopic);
+        if (imgData) {
+          setVal("edit-q-image", imgData);
+          updateQuestionImagePreview(imgData);
+          showToast("Ilustrasi gambar berhasil dibuat");
         } else {
-          showToast("Gagal membuat gambar, pastikan Gemini API Key sudah diisi di Tab 1");
-        }
-      } catch (e) {
-        showToast("Kendala AI: Pastikan Gemini API Key valid di Tab 1");
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = origHtml;
-          if (window.lucide) lucide.createIcons();
-        }
-      }
-    }
-
-    async function generateAiVariationForQuestion(qId) {
-      const idx = appState.questions.findIndex(item => item.id === qId);
-      if (idx < 0) return;
-      const q = appState.questions[idx];
-      const btn = document.getElementById("btn-var-" + qId);
-      const origHtml = btn ? btn.innerHTML : "";
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<span>Memproses...</span>`;
-      }
-
-      try {
-        const apiKey = getActiveGeminiKey();
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const prompt = `Buat 1 soal variasi baru yang setara level kognitif dan indikatornya dengan soal berikut untuk mata pelajaran ${appState.config.mapel} kelas ${appState.config.kelas}.
-Bentuk soal: ${q.type}
-Materi: ${q.materi}
-Indikator: ${q.indikator}
-Soal asal: ${q.pertanyaan}
-${q.type === "PG" ? `Opsi asal: A=${q.options?.A}, B=${q.options?.B}, C=${q.options?.C}, D=${q.options?.D}, E=${q.options?.E} (Kunci: ${q.kunci})` : `Kunci asal: ${q.kunci}`}`;
-
-        const payload = {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                materi: { type: "STRING" },
-                indikator: { type: "STRING" },
-                pertanyaan: { type: "STRING" },
-                optA: { type: "STRING" },
-                optB: { type: "STRING" },
-                optC: { type: "STRING" },
-                optD: { type: "STRING" },
-                optE: { type: "STRING" },
-                kunci: { type: "STRING" }
-              },
-              required: ["materi", "indikator", "pertanyaan", "optA", "optB", "optC", "optD", "optE", "kunci"]
-            }
-          }
-        };
-
-        const result = await fetchWithBackoff(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        const textJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (textJson) {
-          const parsed = JSON.parse(textJson);
-          appState.questions[idx] = {
-            ...q,
-            materi: parsed.materi || q.materi,
-            indikator: parsed.indikator || q.indikator,
-            pertanyaan: parsed.pertanyaan || q.pertanyaan,
-            options: q.type === "PG" ? {
-              A: parsed.optA || q.options?.A || "",
-              B: parsed.optB || q.options?.B || "",
-              C: parsed.optC || q.options?.C || "",
-              D: parsed.optD || q.options?.D || "",
-              E: parsed.optE || q.options?.E || ""
-            } : { A: "", B: "", C: "", D: "", E: "" },
-            kunci: q.type === "PG" ? (parsed.kunci || "A").trim().charAt(0).toUpperCase() : (parsed.kunci || q.kunci)
-          };
-          persistState();
-          renderQuestionsList();
-          showToast("Variasi soal AI berhasil diperbarui");
+          showToast("Gambar tidak dihasilkan, silakan coba lagi");
         }
       } catch (err) {
-        showToast("Kendala AI: Pastikan Gemini API Key sudah diisi di Tab 1");
+        showToast("Gagal membuat gambar AI: Cek Gemini API Key di Tab 1");
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = origHtml;
-          if (window.lucide) lucide.createIcons();
-        }
-      }
-    }
-
-    async function generateAiVariationForQuestion(qId) {
-      const idx = appState.questions.findIndex(item => item.id === qId);
-      if (idx < 0) return;
-      const q = appState.questions[idx];
-      const btn = document.getElementById("btn-var-" + qId);
-      const origHtml = btn ? btn.innerHTML : "";
-      if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = `<span>Memproses...</span>`;
-      }
-
-      try {
-        const apiKey = getActiveGeminiKey();
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const prompt = `Buat 1 soal variasi baru yang setara level kognitif dan indikatornya dengan soal berikut untuk mata pelajaran ${appState.config.mapel} kelas ${appState.config.kelas}.
-Bentuk soal: ${q.type}
-Materi: ${q.materi}
-Indikator: ${q.indikator}
-Soal asal: ${q.pertanyaan}
-${q.type === "PG" ? `Opsi asal: A=${q.options?.A}, B=${q.options?.B}, C=${q.options?.C}, D=${q.options?.D}, E=${q.options?.E} (Kunci: ${q.kunci})` : `Kunci asal: ${q.kunci}`}`;
-
-        const payload = {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                materi: { type: "STRING" },
-                indikator: { type: "STRING" },
-                pertanyaan: { type: "STRING" },
-                optA: { type: "STRING" },
-                optB: { type: "STRING" },
-                optC: { type: "STRING" },
-                optD: { type: "STRING" },
-                optE: { type: "STRING" },
-                kunci: { type: "STRING" }
-              },
-              required: ["materi", "indikator", "pertanyaan", "optA", "optB", "optC", "optD", "optE", "kunci"]
-            }
-          }
-        };
-
-        const result = await fetchWithBackoff(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        const textJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (textJson) {
-          const parsed = JSON.parse(textJson);
-          appState.questions[idx] = {
-            ...q,
-            materi: parsed.materi || q.materi,
-            indikator: parsed.indikator || q.indikator,
-            pertanyaan: parsed.pertanyaan || q.pertanyaan,
-            options: q.type === "PG" ? {
-              A: parsed.optA || q.options?.A || "",
-              B: parsed.optB || q.options?.B || "",
-              C: parsed.optC || q.options?.C || "",
-              D: parsed.optD || q.options?.D || "",
-              E: parsed.optE || q.options?.E || ""
-            } : { A: "", B: "", C: "", D: "", E: "" },
-            kunci: q.type === "PG" ? (parsed.kunci || "A").trim().charAt(0).toUpperCase() : (parsed.kunci || q.kunci)
-          };
-          persistState();
-          renderQuestionsList();
-          showToast("Variasi soal AI berhasil diperbarui");
-        }
-      } catch (err) {
-        showToast("Gagal membuat variasi soal AI, silakan coba lagi");
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = origHtml;
-          if (window.lucide) lucide.createIcons();
-        }
+        if (btn) btn.disabled = false;
       }
     }
 
     function saveQuestionFromModal() {
       const id = getVal("edit-q-id");
       const type = getVal("edit-q-type", "PG");
+      const materi = getVal("edit-q-materi").trim() || appState.config.mapel;
+      const cp = getVal("edit-q-cp").trim() || "Capaian pembelajaran sesuai fase.";
+      const indikator = getVal("edit-q-indikator").trim() || "Siswa mampu menyelesaikan soal sesuai materi.";
       const pertanyaan = getVal("edit-q-pertanyaan").trim();
+      const imageUrl = getVal("edit-q-image");
+
       if (!pertanyaan) {
-        showToast("Rumusan pertanyaan wajib diisi");
+        showToast("Rumusan pertanyaan tidak boleh kosong");
         return;
       }
 
       const payload = {
         id: id || "q_" + Date.now(),
         type,
-        materi: getVal("edit-q-materi").trim() || appState.config.mapel,
-        cp: getVal("edit-q-cp").trim() || "Peserta didik mampu memahami konsep dan penerapan materi sesuai capaian fase.",
-        indikator: getVal("edit-q-indikator").trim() || "Siswa mampu menganalisis dan menyelesaikan persoalan sesuai materi.",
+        cp,
+        materi,
+        indikator,
         pertanyaan,
-        imageUrl: getVal("edit-q-image"),
-        options: {
-          A: getVal("edit-q-optA"),
-          B: getVal("edit-q-optB"),
-          C: getVal("edit-q-optC"),
-          D: getVal("edit-q-optD"),
-          E: getVal("edit-q-optE")
-        },
-        kunci: type === "PG" ? getVal("edit-q-kunci-pg", "A") : getVal("edit-q-kunci-essay")
+        imageUrl,
+        options: type === "PG" ? {
+          A: getVal("edit-q-optA").trim(),
+          B: getVal("edit-q-optB").trim(),
+          C: getVal("edit-q-optC").trim(),
+          D: getVal("edit-q-optD").trim(),
+          E: getVal("edit-q-optE").trim()
+        } : { A: "", B: "", C: "", D: "", E: "" },
+        kunci: type === "PG" ? getVal("edit-q-kunci-pg", "A") : getVal("edit-q-kunci-essay").trim()
       };
 
       if (id) {
-        const idx = appState.questions.findIndex(item => item.id === id);
-        if (idx >= 0) appState.questions[idx] = payload;
+        const idx = appState.questions.findIndex(q => q.id === id);
+        if (idx !== -1) appState.questions[idx] = payload;
       } else {
         appState.questions.push(payload);
       }
@@ -1970,16 +1817,16 @@ ${q.type === "PG" ? `Opsi asal: A=${q.options?.A}, B=${q.options?.B}, C=${q.opti
       showToast("Butir soal berhasil disimpan");
     }
 
-    function deleteQuestion(id) {
-      appState.questions = appState.questions.filter(q => q.id !== id);
+    function deleteQuestion(qId) {
+      appState.questions = appState.questions.filter(q => q.id !== qId);
       persistState();
       renderQuestionsList();
       showToast("Butir soal dihapus");
     }
 
     function shufflePackageQuestions() {
-      const pg = appState.questions.filter(q => q.type === "PG");
-      const essay = appState.questions.filter(q => q.type === "ESSAY");
+      const pgList = appState.questions.filter(q => q.type === "PG");
+      const essayList = appState.questions.filter(q => q.type === "ESSAY");
 
       const shuffleArr = arr => {
         const copy = [...arr];
@@ -1990,120 +1837,70 @@ ${q.type === "PG" ? `Opsi asal: A=${q.options?.A}, B=${q.options?.B}, C=${q.opti
         return copy;
       };
 
-      const keys = ["A", "B", "C", "D", "E"];
-      const shuffledPG = shuffleArr(pg).map(q => {
-        const correctText = q.options?.[q.kunci] || "";
-        const texts = shuffleArr(keys.map(k => q.options?.[k] || ""));
-        const newOpts = {};
-        let newKey = "A";
-        keys.forEach((k, idx) => {
-          newOpts[k] = texts[idx];
-          if (texts[idx] === correctText) newKey = k;
+      const shuffledPG = shuffleArr(pgList).map(q => {
+        const letters = ["A", "B", "C", "D", "E"];
+        const currentCorrectText = q.options?.[q.kunci] || "";
+        const optTexts = shuffleArr(letters.map(l => q.options?.[l] || ""));
+        const newOptions = {};
+        let newKey = q.kunci;
+        letters.forEach((l, idx) => {
+          newOptions[l] = optTexts[idx];
+          if (optTexts[idx] === currentCorrectText) newKey = l;
         });
-        return { ...q, options: newOpts, kunci: newKey };
+        return { ...q, options: newOptions, kunci: newKey };
       });
 
-      appState.questions = [...shuffledPG, ...shuffleArr(essay)];
+      const shuffledEssay = shuffleArr(essayList);
+      appState.questions = [...shuffledPG, ...shuffledEssay];
       persistState();
       renderQuestionsList();
-      showToast("Urutan soal & opsi jawaban berhasil diacak");
+      showToast("Urutan soal dan opsi PG berhasil diacak");
     }
 
-    // ==================== AI GENERATOR MODAL ====================
-    function syncAiModalFromConfig() {
-      const c = appState.config;
-      setVal("ai-topic-input", `${c.mapel} Kelas ${c.kelas} (${c.kurikulum}) - ${c.ruangLingkup}`);
-      setVal("ai-count-pg", c.targetPG || 10);
-      setVal("ai-count-essay", c.targetEssay || 2);
-      updateAiTotalCounter();
-    }
+    async function generateAiVariationForQuestion(qId) {
+      const target = appState.questions.find(q => q.id === qId);
+      if (!target) return;
 
-    function openAiGenerateModal() {
-      syncAiModalFromConfig();
-      const modal = document.getElementById("modal-ai-generate");
-      if (!modal) return;
-      modal.classList.remove("hidden");
-      modal.classList.add("flex");
-      if (window.lucide) lucide.createIcons();
-    }
-
-    function closeAiGenerateModal() {
-      const modal = document.getElementById("modal-ai-generate");
-      if (!modal) return;
-      modal.classList.add("hidden");
-      modal.classList.remove("flex");
-    }
-
-    function setAiQuestionPreset(pgCount, essayCount) {
-      setVal("ai-count-pg", pgCount);
-      setVal("ai-count-essay", essayCount);
-      updateAiTotalCounter();
-    }
-
-    function updateAiTotalCounter() {
-      const pg = Number(getVal("ai-count-pg", 0)) || 0;
-      const essay = Number(getVal("ai-count-essay", 0)) || 0;
-      const totalQ = pg + essay;
-      const totalPts = pg * (Number(appState.config.bobotPG) || 0) + essay * (Number(appState.config.bobotEssay) || 0);
-
-      const qDisp = document.getElementById("ai-total-questions-display");
-      const pDisp = document.getElementById("ai-total-points-display");
-      if (qDisp) qDisp.textContent = `${totalQ} Soal`;
-      if (pDisp) pDisp.textContent = `Target: ${totalPts} Poin`;
-    }
-
-    async function runAiGenerateQuestions() {
-      const pgCount = Math.max(0, Number(getVal("ai-count-pg", 5)) || 0);
-      const essayCount = Math.max(0, Number(getVal("ai-count-essay", 2)) || 0);
-      const imgCount = Math.max(0, Number(getVal("ai-count-images", 0)) || 0);
-      const level = getVal("ai-cognitive-level", "Campuran MOTS & HOTS");
-      const mode = getVal("ai-insert-mode", "REPLACE");
-      const topicRaw = getVal("ai-topic-input").trim() || appState.config.mapel;
-
-      const statusBox = document.getElementById("ai-status-box");
-      const statusText = document.getElementById("ai-status-text");
-      const btnSubmit = document.getElementById("btn-ai-submit");
-      if (statusBox) statusBox.classList.remove("hidden");
-      if (statusText) statusText.textContent = "Sedang menyusun kisi-kisi, rumusan soal, opsi jawaban, dan kunci dengan AI...";
-      if (btnSubmit) btnSubmit.disabled = true;
+      const btn = document.getElementById("btn-var-" + qId);
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="animate-pulse">Memproses...</span>`;
+      }
 
       try {
         const apiKey = getActiveGeminiKey();
+        if (!apiKey && window.location.protocol !== "about:") {
+          showToast("Isi Gemini API Key terlebih dahulu di Tab 1 (Pengaturan Hosting)");
+          renderQuestionsList();
+          return;
+        }
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const prompt = `Buatkan perangkat soal ujian berkualitas untuk:
-Mata Pelajaran: ${appState.config.mapel}
-Kelas / Kurikulum: ${appState.config.kelas} / ${appState.config.kurikulum}
-Topik / Ruang Lingkup: ${topicRaw}
-Level Kognitif: ${level}
-Jumlah Soal Pilihan Ganda (type="PG"): ${pgCount} butir (dengan 5 opsi A, B, C, D, E dan kunci satu huruf kapital A-E).
-Jumlah Soal Uraian (type="ESSAY"): ${essayCount} butir (isi optA-optE dengan string kosong "", dan isi kunci dengan pedoman jawaban lengkap).
-Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat terbantu jika disertai diagram/ilustrasi visual, dan isi imagePrompt dengan deskripsi gambar edukatifnya.`;
+        const isPG = target.type === "PG";
+
+        const prompt = `Buat 1 butir soal variasi baru yang setara indikator dan tingkat kesulitannya dengan soal berikut, namun berbeda kasus/angka/konteks kalimatnya:
+Mata Pelajaran: ${appState.config.mapel} (${appState.config.kelas})
+Materi: ${target.materi}
+Indikator: ${target.indikator}
+Bentuk Soal: ${isPG ? "Pilihan Ganda (5 opsi A-E)" : "Uraian / Essay"}
+Soal Asli: ${target.pertanyaan}`;
 
         const payload = {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  type: { type: "STRING" },
-                  cp: { type: "STRING" },
-                  materi: { type: "STRING" },
-                  indikator: { type: "STRING" },
-                  pertanyaan: { type: "STRING" },
-                  needsImage: { type: "BOOLEAN" },
-                  imagePrompt: { type: "STRING" },
-                  optA: { type: "STRING" },
-                  optB: { type: "STRING" },
-                  optC: { type: "STRING" },
-                  optD: { type: "STRING" },
-                  optE: { type: "STRING" },
-                  kunci: { type: "STRING" }
-                },
-                required: ["type", "cp", "materi", "indikator", "pertanyaan", "needsImage", "imagePrompt", "optA", "optB", "optC", "optD", "optE", "kunci"]
-              }
+              type: "OBJECT",
+              properties: {
+                indikator: { type: "STRING" },
+                pertanyaan: { type: "STRING" },
+                optA: { type: "STRING" },
+                optB: { type: "STRING" },
+                optC: { type: "STRING" },
+                optD: { type: "STRING" },
+                optE: { type: "STRING" },
+                kunci: { type: "STRING" }
+              },
+              required: ["indikator", "pertanyaan", "optA", "optB", "optC", "optD", "optE", "kunci"]
             }
           }
         };
@@ -2115,35 +1912,195 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
         });
 
         const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        const items = rawJson ? JSON.parse(rawJson) : [];
-        const generated = [];
-        let imagesGenerated = 0;
+        const parsed = rawJson ? JSON.parse(rawJson) : null;
 
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          const isPG = (item.type || "").toUpperCase() !== "ESSAY";
-          let imageUrl = "";
+        if (parsed && parsed.pertanyaan) {
+          target.indikator = parsed.indikator || target.indikator;
+          target.pertanyaan = parsed.pertanyaan;
+          if (isPG) {
+            target.options = {
+              A: parsed.optA || target.options.A,
+              B: parsed.optB || target.options.B,
+              C: parsed.optC || target.options.C,
+              D: parsed.optD || target.options.D,
+              E: parsed.optE || target.options.E
+            };
+            target.kunci = (parsed.kunci || "A").trim().charAt(0).toUpperCase();
+          } else {
+            target.kunci = parsed.kunci || target.kunci;
+          }
+          persistState();
+          renderQuestionsList();
+          showToast("Variasi butir soal AI berhasil diterapkan");
+        }
+      } catch (err) {
+        showToast("Gagal membuat variasi AI: Cek Gemini API Key di Tab 1");
+        renderQuestionsList();
+      }
+    }
 
-          if ((item.needsImage || imagesGenerated < imgCount) && imagesGenerated < imgCount) {
-            imagesGenerated++;
-            if (statusText) {
-              statusText.textContent = `Membuat ilustrasi gambar soal ke-${imagesGenerated} dari ${imgCount}...`;
-            }
-            try {
-              imageUrl = await generateQuestionImageWithGemini(item.imagePrompt || item.pertanyaan);
-            } catch (e) {
-              imageUrl = "";
-            }
+    // ==================== AI GENERATOR MODAL ====================
+    function syncAiModalFromConfig() {
+      const c = appState.config;
+      const topicSummary = `${c.mapel} (${c.kelas}) - ${c.ruangLingkup || c.mapel}`;
+      setVal("ai-topic-input", topicSummary);
+      setVal("ai-count-pg", c.targetPG || 10);
+      setVal("ai-count-essay", c.targetEssay || 2);
+      updateAiTotalCounter();
+    }
+
+    function setAiQuestionPreset(pg, essay) {
+      setVal("ai-count-pg", pg);
+      setVal("ai-count-essay", essay);
+      updateAiTotalCounter();
+    }
+
+    function updateAiTotalCounter() {
+      const c = appState.config;
+      const pg = Math.max(0, Number(getVal("ai-count-pg", 0)) || 0);
+      const essay = Math.max(0, Number(getVal("ai-count-essay", 0)) || 0);
+      const totalQ = pg + essay;
+      const totalPts = pg * (Number(c.bobotPG) || 0) + essay * (Number(c.bobotEssay) || 0);
+
+      const qEl = document.getElementById("ai-total-questions-display");
+      const pEl = document.getElementById("ai-total-points-display");
+      if (qEl) qEl.textContent = `${totalQ} Soal`;
+      if (pEl) pEl.textContent = `Target: ${totalPts} Poin`;
+    }
+
+    function openAiGenerateModal() {
+      const m = document.getElementById("modal-ai-generate");
+      if (!m) return;
+      syncAiModalFromConfig();
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeAiGenerateModal() {
+      const m = document.getElementById("modal-ai-generate");
+      if (!m) return;
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    async function runAiGenerateQuestions() {
+      const pgCount = Math.max(0, Number(getVal("ai-count-pg", 5)) || 0);
+      const essayCount = Math.max(0, Number(getVal("ai-count-essay", 2)) || 0);
+      const imgCount = Math.max(0, Number(getVal("ai-count-images", 0)) || 0);
+      const level = getVal("ai-cognitive-level", "Campuran MOTS & HOTS");
+      const mode = getVal("ai-insert-mode", "REPLACE");
+      const topicRaw = getVal("ai-topic-input").trim() || appState.config.mapel;
+
+      const totalRequested = pgCount + essayCount;
+      if (totalRequested === 0) {
+        showToast("Jumlah soal PG atau Uraian minimal 1");
+        return;
+      }
+
+      const statusBox = document.getElementById("ai-status-box");
+      const statusText = document.getElementById("ai-status-text");
+      const btnSubmit = document.getElementById("btn-ai-submit");
+      if (statusBox) statusBox.classList.remove("hidden");
+      if (btnSubmit) btnSubmit.disabled = true;
+
+      try {
+        const apiKey = getActiveGeminiKey();
+        if (!apiKey && window.location.protocol !== "about:") {
+          showToast("Isi Gemini API Key terlebih dahulu di Tab 1 sebelum menggunakan AI Generator");
+          return;
+        }
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        // Bagi permintaan menjadi kloter kecil (maks 10 soal per batch) agar super cepat & anti-timeout
+        const BATCH_SIZE = 10;
+        const batches = [];
+        let remPG = pgCount;
+        let remEssay = essayCount;
+
+        while (remPG > 0 || remEssay > 0) {
+          const bPG = Math.min(remPG, BATCH_SIZE);
+          remPG -= bPG;
+          const bEssay = bPG < BATCH_SIZE ? Math.min(remEssay, BATCH_SIZE - bPG) : 0;
+          remEssay -= bEssay;
+          batches.push({ pg: bPG, essay: bEssay });
+        }
+
+        const rawItems = [];
+        let completedCount = 0;
+
+        for (let bIdx = 0; bIdx < batches.length; bIdx++) {
+          const batch = batches[bIdx];
+          const batchTotal = batch.pg + batch.essay;
+          if (statusText) {
+            statusText.textContent = batches.length > 1
+              ? `Tahap ${bIdx + 1}/${batches.length}: Menyusun soal ke-${completedCount + 1} s.d. ${completedCount + batchTotal} dari ${totalRequested}...`
+              : `Sedang menyusun ${totalRequested} butir soal & kisi-kisi dengan AI...`;
           }
 
-          generated.push({
+          const prompt = `Buatkan perangkat soal ujian berkualitas untuk:
+Mata Pelajaran: ${appState.config.mapel}
+Kelas / Kurikulum: ${appState.config.kelas} / ${appState.config.kurikulum}
+Topik / Ruang Lingkup: ${topicRaw}
+Level Kognitif: ${level}
+Jumlah Soal Pilihan Ganda (type="PG"): ${batch.pg} butir (dengan 5 opsi A, B, C, D, E dan kunci satu huruf kapital A-E).
+Jumlah Soal Uraian (type="ESSAY"): ${batch.essay} butir (isi optA-optE dengan string kosong "", dan isi kunci dengan pedoman jawaban singkat & jelas).
+Catatan: Pastikan variasi materi berbeda dari kloter sebelumnya (kloter ${bIdx + 1}).${imgCount > 0 ? ` Tandai needsImage=true pada soal yang sangat terbantu jika disertai diagram/ilustrasi visual, dan isi imagePrompt singkat.` : ` Set needsImage=false dan imagePrompt="".`}`;
+
+          const payload = {
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING" },
+                    cp: { type: "STRING" },
+                    materi: { type: "STRING" },
+                    indikator: { type: "STRING" },
+                    pertanyaan: { type: "STRING" },
+                    needsImage: { type: "BOOLEAN" },
+                    imagePrompt: { type: "STRING" },
+                    optA: { type: "STRING" },
+                    optB: { type: "STRING" },
+                    optC: { type: "STRING" },
+                    optD: { type: "STRING" },
+                    optE: { type: "STRING" },
+                    kunci: { type: "STRING" }
+                  },
+                  required: ["type", "cp", "materi", "indikator", "pertanyaan", "needsImage", "imagePrompt", "optA", "optB", "optC", "optD", "optE", "kunci"]
+                }
+              }
+            }
+          };
+
+          const result = await fetchWithBackoff(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          const parsedBatch = rawJson ? JSON.parse(rawJson) : [];
+          rawItems.push(...parsedBatch);
+          completedCount += parsedBatch.length;
+        }
+
+        // Susun objek soal
+        const generated = rawItems.map((item, i) => {
+          const isPG = (item.type || "").toUpperCase() !== "ESSAY";
+          return {
             id: "q_ai_" + Date.now() + "_" + i,
             type: isPG ? "PG" : "ESSAY",
             cp: item.cp || `Capaian pembelajaran ${appState.config.mapel}.`,
             materi: item.materi || appState.config.mapel,
             indikator: item.indikator || "Siswa mampu menganalisis dan menyelesaikan soal sesuai materi.",
             pertanyaan: item.pertanyaan || "",
-            imageUrl,
+            imageUrl: "",
+            _needsImage: Boolean(item.needsImage),
+            _imagePrompt: item.imagePrompt || item.pertanyaan || "",
             options: isPG ? {
               A: item.optA || "",
               B: item.optB || "",
@@ -2152,8 +2109,34 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
               E: item.optE || ""
             } : { A: "", B: "", C: "", D: "", E: "" },
             kunci: isPG ? (item.kunci || "A").trim().charAt(0).toUpperCase() : (item.kunci || "")
-          });
+          };
+        });
+
+        // Proses gambar secara paralel jika diminta (imgCount > 0)
+        if (imgCount > 0 && generated.length > 0) {
+          const prioritized = [
+            ...generated.filter(g => g._needsImage),
+            ...generated.filter(g => !g._needsImage)
+          ].slice(0, imgCount);
+
+          if (statusText) {
+            statusText.textContent = `Membuat ${prioritized.length} ilustrasi gambar soal secara paralel...`;
+          }
+
+          await Promise.all(prioritized.map(async targetQ => {
+            try {
+              targetQ.imageUrl = await generateQuestionImageWithGemini(targetQ._imagePrompt);
+            } catch (e) {
+              targetQ.imageUrl = "";
+            }
+          }));
         }
+
+        // Bersihkan properti sementara
+        generated.forEach(g => {
+          delete g._needsImage;
+          delete g._imagePrompt;
+        });
 
         if (generated.length > 0) {
           if (mode === "REPLACE") {
