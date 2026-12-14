@@ -1719,26 +1719,86 @@ Jawab: C</pre>
       if (!apiKey && window.location.protocol !== "about:") {
         throw new Error("API_KEY_MISSING");
       }
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent?key=${apiKey}`;
-      const payload = {
+
+      const cleanPrompt = `Simple educational black-and-white or clean flat illustration/diagram on pure white background, no cluttered text, for school exam question about: ${promptText}`;
+
+      // 1. Coba model Gemini Image (gemini-2.5-flash-image)
+      try {
+        const geminiImgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`;
+        const res = await fetch(geminiImgUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: cleanPrompt }] }],
+            generationConfig: { responseModalities: ["IMAGE", "TEXT"] }
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData && p.inlineData.data);
+          if (part) {
+            return `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`;
+          }
+        }
+      } catch (e) {
+        console.warn("gemini-2.5-flash-image fallback:", e);
+      }
+
+      // 2. Fallback ke Imagen 3 (imagen-3.0-generate-002)
+      try {
+        const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+        const res2 = await fetch(imagenUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            instances: [{ prompt: cleanPrompt }],
+            parameters: { sampleCount: 1 }
+          })
+        });
+        if (res2.ok) {
+          const data2 = await res2.json();
+          const b64 = data2?.predictions?.[0]?.bytesBase64Encoded;
+          if (b64) {
+            return `data:image/png;base64,${b64}`;
+          }
+        }
+      } catch (e2) {
+        console.warn("imagen-3.0 fallback:", e2);
+      }
+
+      // 3. Fallback SVG Ilustrasi Skema Edukatif Otomatis (via gemini-3-flash-preview yang selalu aktif di Free Tier)
+      const svgApiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const svgPayload = {
         contents: [{
           parts: [{
-            text: `Ilustrasi diagram edukatif sederhana, jelas, latar putih bersih, tanpa teks bertumpuk untuk soal sekolah: ${promptText}`
+            text: `Buatkan kode SVG ilustrasi diagram/skema edukatif yang bersih, rapi, dan jelas (viewBox="0 0 420 220") untuk soal ujian berikut: "${promptText}".
+Aturan: Gunakan latar belakang putih (#ffffff), garis tegas (#1e293b), warna aksen lembut (#e0e7ff, #dbeafe, #fef3c7), label teks singkat & mudah dibaca. Kembalikan HANYA JSON dengan properti "svgCode".`
           }]
         }],
         generationConfig: {
-          responseModalities: ["TEXT", "IMAGE"]
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              svgCode: { type: "STRING" }
+            },
+            required: ["svgCode"]
+          }
         }
       };
-      const result = await fetchWithBackoff(apiUrl, {
+
+      const svgRes = await fetchWithBackoff(svgApiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(svgPayload)
       });
-      const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-      if (part?.inlineData?.data) {
-        return `data:${part.inlineData.mimeType || "image/png"};base64,${part.inlineData.data}`;
+
+      const rawSvgJson = svgRes?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsedSvg = rawSvgJson ? JSON.parse(rawSvgJson) : null;
+      if (parsedSvg && parsedSvg.svgCode && parsedSvg.svgCode.includes("<svg")) {
+        return "data:image/svg+xml;utf8," + encodeURIComponent(parsedSvg.svgCode.trim());
       }
+
       return "";
     }
 
@@ -1754,21 +1814,38 @@ Jawab: C</pre>
         return;
       }
 
-      if (btn) btn.disabled = true;
+      const apiKey = getActiveGeminiKey();
+      if (!apiKey && window.location.protocol !== "about:") {
+        showToast("API Key belum disimpan: Buka Tab 1 -> Tempel API Key -> Klik 'Simpan Key'");
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<span class="animate-pulse">Membuat...</span>`;
+      }
       showToast("Membuat ilustrasi gambar soal dengan AI...");
       try {
         const imgData = await generateQuestionImageWithGemini(promptTopic);
         if (imgData) {
           setVal("edit-q-image", imgData);
           updateQuestionImagePreview(imgData);
-          showToast("Ilustrasi gambar berhasil dibuat");
+          showToast("Ilustrasi gambar soal berhasil dibuat");
         } else {
-          showToast("Gambar tidak dihasilkan, silakan coba lagi");
+          showToast("Gambar belum dapat dihasilkan, silakan coba ulangi");
         }
       } catch (err) {
-        showToast("Gagal membuat gambar AI: Cek Gemini API Key di Tab 1");
+        if (err && err.message === "API_KEY_MISSING") {
+          showToast("API Key belum disimpan: Klik 'Simpan Key' di Tab 1 terlebih dahulu");
+        } else {
+          showToast("Gagal membuat gambar AI (" + (err.message || "Cek koneksi/API Key") + ")");
+        }
       } finally {
-        if (btn) btn.disabled = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="sparkles" class="w-3 h-3"></i><span>Buat Gambar AI</span>`;
+          if (window.lucide) lucide.createIcons();
+        }
       }
     }
 
