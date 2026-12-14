@@ -2616,62 +2616,50 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
       const essayList = appState.questions.filter(q => q.type === "ESSAY");
       const allOrdered = [...pgList, ...essayList];
 
-      // 01: KISI-KISI SOAL
+      // 01: KISI-KISI PENULISAN SOAL
       if (docKey === "doc1") {
-        const buildRows = (list, startIndex, labelBentuk) => list.map((q, idx) => `
+        const rowsHtml = allOrdered.map((q, idx) => `
           <tr>
-            <td style="border:1px solid #000; padding:5px; text-align:center;">${startIndex + idx}</td>
+            <td style="border:1px solid #000; padding:5px; text-align:center;">${idx + 1}</td>
             <td style="border:1px solid #000; padding:5px;">${escHtml(q.cp)}</td>
-            <td style="border:1px solid #000; padding:5px; text-align:center;">${escHtml(c.faseSemester)}</td>
             <td style="border:1px solid #000; padding:5px;">${escHtml(q.materi)}</td>
             <td style="border:1px solid #000; padding:5px;">${escHtml(q.indikator)}</td>
-            <td style="border:1px solid #000; padding:5px; text-align:center;">${labelBentuk}</td>
-            <td style="border:1px solid #000; padding:5px; text-align:center; font-weight:bold;">${startIndex + idx}</td>
+            <td style="border:1px solid #000; padding:5px; text-align:center;">${q.type === "PG" ? "Pilihan Ganda" : "Uraian"}</td>
+            <td style="border:1px solid #000; padding:5px; text-align:center; font-weight:bold;">${idx + 1}</td>
           </tr>
         `).join("");
 
         return `
           <div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:12px;">
-            KISI – KISI SOAL ${escHtml(c.judulUjian)}<br>
+            KISI-KISI PENULISAN SOAL ${escHtml(c.judulUjian)}<br>
             TAHUN PELAJARAN ${escHtml(c.tahunPelajaran)}
           </div>
-          <table style="width:100%; margin-bottom:10px; font-size:10.5pt;">
+          <table style="width:100%; margin-bottom:12px; font-size:10.5pt;">
             <tr>
-              <td style="width:18%;">Jenis Sekolah</td><td style="width:35%;">: ${escHtml(c.sekolah)}</td>
-              <td style="width:18%;">Jumlah Soal</td><td style="width:29%;">: ${allOrdered.length} (${pgList.length} PG &amp; ${essayList.length} Uraian)</td>
+              <td style="width:18%;">Satuan Pendidikan</td><td style="width:36%;">: ${escHtml(c.sekolah)}</td>
+              <td style="width:18%;">Kurikulum</td><td style="width:28%;">: ${escHtml(c.kurikulum)}</td>
             </tr>
             <tr>
               <td>Mata Pelajaran</td><td>: ${escHtml(c.mapel)}</td>
-              <td>Bentuk Tes</td><td>: Pilihan Ganda &amp; Uraian</td>
-            </tr>
-            <tr>
-              <td>Kurikulum</td><td>: ${escHtml(c.kurikulum)}</td>
-              <td>Penyusun</td><td>: ${escHtml(c.guruNama)}</td>
-            </tr>
-            <tr>
               <td>Kelas / Fase</td><td>: ${escHtml(c.kelas)} / ${escHtml(c.faseSemester)}</td>
+            </tr>
+            <tr>
+              <td>Jumlah Soal</td><td>: ${allOrdered.length} Soal (${pgList.length} PG, ${essayList.length} Uraian)</td>
               <td>Alokasi Waktu</td><td>: ${escHtml(c.waktu)}</td>
             </tr>
           </table>
-
-          <table style="width:100%; border-collapse:collapse; font-size:9.5pt;">
+          <table style="width:100%; border-collapse:collapse; font-size:9.8pt;">
             <thead>
-              <tr style="background:#e2e8f0; font-weight:bold; text-align:center;">
+              <tr style="background:#e2e8f0; text-align:center; font-weight:bold;">
                 <th style="border:1px solid #000; padding:6px; width:4%;">No</th>
-                <th style="border:1px solid #000; padding:6px; width:27%;">Capaian Pembelajaran</th>
-                <th style="border:1px solid #000; padding:6px; width:9%;">Fase / Smt</th>
-                <th style="border:1px solid #000; padding:6px; width:17%;">Materi Pembelajaran</th>
-                <th style="border:1px solid #000; padding:6px; width:28%;">Indikator Soal</th>
-                <th style="border:1px solid #000; padding:6px; width:8%;">Bentuk</th>
-                <th style="border:1px solid #000; padding:6px; width:7%;">No Soal</th>
+                <th style="border:1px solid #000; padding:6px; width:27%;">Capaian Pembelajaran (CP)</th>
+                <th style="border:1px solid #000; padding:6px; width:18%;">Elemen / Materi</th>
+                <th style="border:1px solid #000; padding:6px; width:31%;">Indikator Soal</th>
+                <th style="border:1px solid #000; padding:6px; width:12%;">Bentuk Soal</th>
+                <th style="border:1px solid #000; padding:6px; width:8%;">No. Soal</th>
               </tr>
             </thead>
-            <tbody>
-              <tr><td colspan="7" style="border:1px solid #000; padding:5px; font-weight:bold; background:#f8fafc;">A. PILIHAN GANDA</td></tr>
-              ${buildRows(pgList, 1, "PG")}
-              <tr><td colspan="7" style="border:1px solid #000; padding:5px; font-weight:bold; background:#f8fafc;">B. URAIAN / ESSAY</td></tr>
-              ${buildRows(essayList, pgList.length + 1, "URAIAN")}
-            </tbody>
+            <tbody>${rowsHtml}</tbody>
           </table>
           ${buildSignatureBlockHtml(false)}
         `;
@@ -2993,7 +2981,7 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
         `;
       }
 
-      // 06: KARTU SOAL
+      // 06: KARTU SOAL (Header identitas tampil satu kali di atas, butir soal tersusun rapi di bawahnya)
       if (docKey === "doc6") {
         const cardsHtml = allOrdered.map((q, idx) => {
           const isPG = q.type === "PG";
@@ -3012,21 +3000,7 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
             : `<div><b>${idx + 1}.</b> ${nl2br(q.pertanyaan)}</div>${imgSnippet}`;
 
           return `
-            <div style="margin-bottom:14px; page-break-inside:avoid;">
-              <div style="text-align:center; font-weight:bold; font-size:11pt; margin-bottom:4px;">
-                KARTU SOAL ${escHtml(c.judulUjian)}
-              </div>
-              <table style="width:100%; font-size:9.5pt; margin-bottom:4px;">
-                <tr>
-                  <td style="width:18%;">Nama Sekolah</td><td style="width:36%;">: ${escHtml(c.sekolah)}</td>
-                  <td style="width:18%;">Tahun Pelajaran</td><td style="width:28%;">: ${escHtml(c.tahunPelajaran)}</td>
-                </tr>
-                <tr>
-                  <td>Mata Pelajaran</td><td>: ${escHtml(c.mapel)}</td>
-                  <td>Penyusun</td><td>: ${escHtml(c.guruNama)}</td>
-                </tr>
-              </table>
-
+            <div style="margin-bottom:12px; page-break-inside:avoid;">
               <table style="width:100%; border-collapse:collapse; font-size:9.5pt;">
                 <tr>
                   <td style="border:1px solid #000; padding:6px; width:34%; background:#f8fafc;">
@@ -3061,7 +3035,28 @@ Tandai needsImage=true pada maksimal ${imgCount} butir soal pertama yang sangat 
           `;
         }).join("");
 
-        return `${cardsHtml}${buildSignatureBlockHtml(false)}`;
+        return `
+          <div style="text-align:center; font-weight:bold; font-size:12pt; margin-bottom:10px;">
+            KARTU SOAL ${escHtml(c.judulUjian)}<br>
+            TAHUN PELAJARAN ${escHtml(c.tahunPelajaran)}
+          </div>
+          <table style="width:100%; font-size:10pt; margin-bottom:10px; border-bottom:2px solid #000; padding-bottom:6px;">
+            <tr>
+              <td style="width:18%;">Satuan Pendidikan</td><td style="width:36%;">: ${escHtml(c.sekolah)}</td>
+              <td style="width:18%;">Kurikulum</td><td style="width:28%;">: ${escHtml(c.kurikulum)}</td>
+            </tr>
+            <tr>
+              <td>Mata Pelajaran</td><td>: ${escHtml(c.mapel)}</td>
+              <td>Kelas / Fase</td><td>: ${escHtml(c.kelas)} / ${escHtml(c.faseSemester)}</td>
+            </tr>
+            <tr>
+              <td>Penyusun</td><td>: ${escHtml(c.guruNama)}</td>
+              <td>Jumlah Butir</td><td>: ${allOrdered.length} Soal (${pgList.length} PG, ${essayList.length} Uraian)</td>
+            </tr>
+          </table>
+          ${cardsHtml}
+          ${buildSignatureBlockHtml(false)}
+        `;
       }
 
       return "";
